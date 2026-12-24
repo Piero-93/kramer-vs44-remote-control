@@ -562,6 +562,29 @@ check("and so does one with the header empty",
       "127.0.0.1" in logged({"X-Forwarded-For": ""}), True)
 server.trust_proxy = False
 
+# --- a client that polls --------------------------------------------------- #
+# --quiet-polling drops the successful GET /api/state lines and nothing else.
+check("a poll is logged by default", "/api/state" in logged(None), True)
+server.quiet_polling = True
+check("with --quiet-polling a successful poll is not",
+      "/api/state" in logged(None), False)
+
+
+def logged_path(path):
+    captured = _io.StringIO()
+    with contextlib.redirect_stdout(captured):
+        request("GET", path)
+    return captured.getvalue()
+
+
+check("one with a query string is not either",
+      "/api/state" in logged_path("/api/state?x=1"), False)
+check("another request still is", "/api/labels" in logged_path("/api/labels"), True)
+server.token = "secret"
+check("a poll that fails (no token) still is", "401" in logged(None), True)
+server.token = None
+server.quiet_polling = False
+
 # --- options: the environment supplies defaults, flags win ----------------- #
 # The environment is read when build_parser() runs, because that is when the
 # defaults are computed - so it has to be set before the call, not before parse.
@@ -593,6 +616,9 @@ check("so does the token", parse([], KRAMER_TOKEN="abc").token, "abc")
 check("the proxy switch is off unless asked for", parse([]).trust_proxy, False)
 check("and the environment can ask for it",
       parse([], KRAMER_TRUST_PROXY="1").trust_proxy, True)
+check("polls are logged unless asked otherwise", parse([]).quiet_polling, False)
+check("and the environment can ask for them to be left out",
+      parse([], KRAMER_QUIET_POLLING="1").quiet_polling, True)
 check("and the heartbeat", parse([], KRAMER_HEARTBEAT="5").heartbeat, 5.0)
 check("the signal reading defaults to a minute",
       parse([]).signal_interval, 60.0)

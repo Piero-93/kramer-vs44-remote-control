@@ -609,6 +609,13 @@ class Handler(BaseHTTPRequestHandler):
         # The SSE stream is one long request; logging it once is enough.
         if self.path == "/api/events":
             return
+        # A client that polls the state every few seconds (Home Assistant's REST
+        # sensor, say) would fill the log with the same line. Only the ones that
+        # worked are dropped: a failing poll is exactly what the log is for.
+        if (self.server.quiet_polling and self.command == "GET"
+                and self.path.partition("?")[0] == "/api/state"
+                and len(args) > 1 and str(args[1]) == "200"):
+            return
         # The request line carries the query string, so a ?token=... request
         # would otherwise write the token into the log - and in a container
         # those logs get collected.
@@ -1018,7 +1025,7 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = True
 
     def __init__(self, address, link, token=None, allow_preset_changes=False,
-                 allow_panel_lock=False, trust_proxy=False):
+                 allow_panel_lock=False, trust_proxy=False, quiet_polling=False):
         super().__init__(address, Handler)
         self.link = link
         self.hub = EventHub()
@@ -1026,6 +1033,7 @@ class Server(ThreadingHTTPServer):
         self.allow_preset_changes = allow_preset_changes
         self.allow_panel_lock = allow_panel_lock
         self.trust_proxy = trust_proxy
+        self.quiet_polling = quiet_polling
 
     def handle_error(self, request, client_address):
         """A client that goes away is not an error, and must not be a traceback.
@@ -1102,6 +1110,12 @@ def build_parser():
                          "the connecting one (env KRAMER_TRUST_PROXY=1). Only "
                          "behind a reverse proxy: any client that can reach this "
                          "service directly can put what it likes in that header")
+    ap.add_argument("--quiet-polling", action="store_true",
+                    default=kp.env_flag("KRAMER_QUIET_POLLING"),
+                    help="do not log GET /api/state requests that succeed, for a "
+                         "client that polls every few seconds (env "
+                         "KRAMER_QUIET_POLLING=1). Failed polls and every other "
+                         "request are still logged")
     ap.add_argument("--allow-preset-changes", action="store_true",
                     default=kp.env_flag("KRAMER_ALLOW_PRESET_CHANGES"),
                     help="allow changing the hardware presets - overwriting one "
@@ -1169,7 +1183,7 @@ def main():
     try:
         server = Server((args.host, args.port), link, args.token,
                         allow_preset_changes, args.allow_panel_lock,
-                        args.trust_proxy)
+                        args.trust_proxy, args.quiet_polling)
     except OSError as e:
         # Almost always the port being taken. A traceback here tells the reader
         # nothing they can act on, and this is the first thing that goes wrong.

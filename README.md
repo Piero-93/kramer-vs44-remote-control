@@ -603,6 +603,7 @@ are read again straight away.
 | `--allow-preset-store` | `KRAMER_ALLOW_PRESET_STORE` | off | **deprecated** alias for the row above; still honoured, logs a warning at startup |
 | `--allow-panel-lock` | `KRAMER_ALLOW_PANEL_LOCK` | off | permit **locking** the front panel; unlocking never needs it |
 | `--trust-proxy` | `KRAMER_TRUST_PROXY` | off | log the client address from `X-Forwarded-For` rather than the connecting one — only behind a reverse proxy |
+| `--quiet-polling` | `KRAMER_QUIET_POLLING` | off | do not log `GET /api/state` requests that succeed — for a client that polls every few seconds; failed polls and every other request are still logged |
 | `--heartbeat SECONDS` | `KRAMER_HEARTBEAT` | `30` | probe the matrix after this much silence; `0` disables the check |
 | `--signal-interval SECONDS` | `KRAMER_SIGNAL_INTERVAL` | `60` | read which inputs carry a signal this often; `0` disables it, and every input is then reported as unknown |
 | `--config PATH` | `KRAMER_CONFIG` | see below | settings file to use |
